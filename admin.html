@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Admin – MGA</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --azul:#0a1f5c; --azul-m:#1a3a8f; --dourado:#c9a227; --verde:#2e7d32; --bg:#f0f2f8; --card:#ffffff; --borda:#e0e4ee; --texto:#1a1a2e; --muted:#64748b; --perigo:#c0392b; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--texto); min-height:100vh; }
+
+  /* LOGIN */
+  #tela-login { min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--azul),var(--azul-m)); }
+  .login-card { background:var(--card); border-radius:16px; padding:40px; width:100%; max-width:400px; box-shadow:0 12px 48px rgba(0,0,0,.25); }
+  .login-logo { text-align:center; margin-bottom:28px; }
+  .login-logo-circle { width:72px; height:72px; border-radius:50%; background:var(--azul); border:3px solid var(--dourado); display:inline-flex; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-weight:800; font-size:16px; color:var(--dourado); margin-bottom:12px; }
+  .login-logo h2 { font-family:'Montserrat',sans-serif; font-size:18px; font-weight:800; color:var(--azul); }
+  .login-logo p  { font-size:12px; color:var(--muted); margin-top:2px; }
+  .login-field { margin-bottom:16px; }
+  .login-field label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+  .login-field input { width:100%; padding:11px 14px; border:1.5px solid var(--borda); border-radius:8px; font-family:'Inter',sans-serif; font-size:14px; color:var(--texto); transition:border-color .2s; }
+  .login-field input:focus { outline:none; border-color:var(--azul-m); }
+  .btn-login { width:100%; padding:13px; background:var(--azul); color:#fff; border:none; border-radius:8px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:14px; cursor:pointer; margin-top:8px; }
+  .btn-login:hover { background:var(--azul-m); }
+  .login-erro { background:#fdecea; color:var(--perigo); font-size:12px; padding:10px 14px; border-radius:6px; margin-top:12px; display:none; }
+
+  /* PAINEL */
+  #tela-admin { display:none; }
+  .topbar { background:var(--azul); color:#fff; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; }
+  .topbar-brand { display:flex; align-items:center; gap:12px; }
+  .topbar-logo  { width:40px; height:40px; border-radius:50%; border:2px solid var(--dourado); display:flex; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-weight:800; font-size:10px; color:var(--dourado); }
+  .topbar-title { font-family:'Montserrat',sans-serif; font-weight:800; font-size:16px; }
+  .topbar-sub   { font-size:11px; opacity:.65; }
+  .topbar-right { display:flex; align-items:center; gap:12px; }
+  .user-badge   { background:rgba(255,255,255,.12); padding:6px 14px; border-radius:20px; font-size:12px; }
+  .btn-sair     { background:rgba(255,255,255,.15); border:none; color:#fff; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; }
+  .btn-sair:hover { background:rgba(255,255,255,.25); }
+
+  /* ABAS */
+  .tabs { background:#fff; border-bottom:1px solid var(--borda); display:flex; padding:0 28px; }
+  .tab { padding:14px 20px; font-size:13px; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; transition:color .2s; }
+  .tab.active { color:var(--azul); border-bottom-color:var(--azul); }
+  .tab:hover { color:var(--azul); }
+
+  .painel-body { max-width:1100px; margin:28px auto; padding:0 20px 60px; }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+
+  /* MINISTROS */
+  .barra-acoes { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; gap:12px; flex-wrap:wrap; }
+  .barra-acoes h2 { font-family:'Montserrat',sans-serif; font-size:20px; font-weight:800; color:var(--azul); }
+  .barra-dir { display:flex; gap:10px; align-items:center; }
+  .busca { padding:9px 14px; border:1.5px solid var(--borda); border-radius:8px; font-size:13px; width:220px; font-family:'Inter',sans-serif; }
+  .btn-novo { background:var(--azul); color:#fff; border:none; border-radius:8px; padding:10px 20px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:13px; cursor:pointer; }
+  .btn-novo:hover { background:var(--azul-m); }
+
+  .tabela-wrap { background:var(--card); border-radius:12px; box-shadow:0 2px 12px rgba(10,31,92,.08); overflow:hidden; }
+  table { width:100%; border-collapse:collapse; }
+  thead { background:var(--azul); color:#fff; }
+  th { padding:13px 16px; text-align:left; font-family:'Montserrat',sans-serif; font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+  td { padding:13px 16px; font-size:13px; border-bottom:1px solid var(--borda); vertical-align:middle; }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:#f8f9ff; }
+  .foto-mini { width:40px; height:46px; border-radius:4px; object-fit:cover; border:1px solid #ddd; }
+  .badge-ativo   { background:#e8f5e9; color:#2e7d32; font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; }
+  .badge-inativo { background:#fce4e4; color:#c0392b; font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; }
+  .btn-acao { border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; }
+  .btn-editar  { background:#e3f0ff; color:var(--azul-m); }
+  .btn-excluir { background:#fdecea; color:var(--perigo); margin-left:6px; }
+  .vazio { text-align:center; padding:48px; color:var(--muted); }
+
+  /* CONFIGURAÇÕES */
+  .config-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .config-section { background:var(--card); border-radius:12px; box-shadow:0 2px 12px rgba(10,31,92,.08); padding:24px; }
+  .config-section h3 { font-family:'Montserrat',sans-serif; font-size:14px; font-weight:800; color:var(--azul); margin-bottom:16px; padding-bottom:10px; border-bottom:2px solid var(--borda); display:flex; align-items:center; gap:8px; }
+  .config-full { grid-column:1/-1; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:5px; font-weight:600; }
+  .field input, .field textarea { width:100%; padding:9px 13px; border:1.5px solid var(--borda); border-radius:8px; font-family:'Inter',sans-serif; font-size:13px; color:var(--texto); transition:border-color .2s; }
+  .field input:focus, .field textarea:focus { outline:none; border-color:var(--azul-m); }
+  .btn-salvar-config { background:var(--azul); color:#fff; border:none; border-radius:8px; padding:11px 28px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:13px; cursor:pointer; margin-top:8px; }
+  .btn-salvar-config:hover { background:var(--azul-m); }
+  .btn-salvar-config:disabled { opacity:.6; cursor:not-allowed; }
+
+  /* MENSAGENS */
+  .msg { padding:10px 14px; border-radius:6px; font-size:12px; font-weight:600; margin-bottom:16px; display:none; }
+  .msg-ok  { background:#e8f5e9; color:var(--verde); }
+  .msg-err { background:#fdecea; color:var(--perigo); }
+
+  /* MODAL */
+  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:200; align-items:center; justify-content:center; padding:16px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--card); border-radius:16px; width:100%; max-width:560px; max-height:90vh; overflow-y:auto; box-shadow:0 12px 48px rgba(0,0,0,.25); }
+  .modal-header { display:flex; align-items:center; justify-content:space-between; padding:20px 24px; border-bottom:1px solid var(--borda); }
+  .modal-header h3 { font-family:'Montserrat',sans-serif; font-size:17px; font-weight:800; color:var(--azul); }
+  .btn-fechar { background:none; border:none; font-size:22px; cursor:pointer; color:var(--muted); }
+  .modal-body { padding:24px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .field-full { grid-column:1/-1; }
+  .foto-upload-area { border:2px dashed var(--borda); border-radius:8px; padding:20px; text-align:center; cursor:pointer; transition:border-color .2s; position:relative; }
+  .foto-upload-area:hover { border-color:var(--azul-m); }
+  .foto-preview { width:80px; height:92px; border-radius:6px; object-fit:cover; margin:0 auto 8px; display:block; border:1px solid #ddd; }
+  .foto-upload-txt { font-size:12px; color:var(--muted); }
+  .modal-footer { padding:16px 24px; border-top:1px solid var(--borda); display:flex; gap:10px; justify-content:flex-end; }
+  .btn-salvar   { background:var(--azul); color:#fff; border:none; border-radius:8px; padding:11px 28px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:13px; cursor:pointer; }
+  .btn-salvar:hover { background:var(--azul-m); }
+  .btn-salvar:disabled { opacity:.6; cursor:not-allowed; }
+  .btn-cancelar { background:var(--borda); color:var(--muted); border:none; border-radius:8px; padding:11px 20px; font-family:'Montserrat',sans-serif; font-weight:600; font-size:13px; cursor:pointer; }
+
+  .field select { width:100%; padding:10px 13px; border:1.5px solid var(--borda); border-radius:8px; font-family:'Inter',sans-serif; font-size:13px; color:var(--texto); background:#fff; }
+
+  @media(max-width:640px) { .grid2,.config-grid { grid-template-columns:1fr; } .config-full { grid-column:1; } }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="tela-login">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-circle">MGA</div>
+      <h2>Painel Administrativo</h2>
+      <p>Ministério Graça e Apostolado</p>
+    </div>
+    <div class="login-field">
+      <label>E-mail</label>
+      <input type="email" id="inp-email" placeholder="admin@ministerio.com.br" autocomplete="email">
+    </div>
+    <div class="login-field">
+      <label>Senha</label>
+      <input type="password" id="inp-senha" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-login" onclick="fazerLogin()">Entrar no Painel</button>
+    <div class="login-erro" id="login-erro">E-mail ou senha incorretos.</div>
+  </div>
+</div>
+
+<!-- PAINEL -->
+<div id="tela-admin">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">MGA</div>
+      <div>
+        <div class="topbar-title">Painel Administrativo</div>
+        <div class="topbar-sub">Sistema de Verificação Ministerial</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-badge" id="user-email-badge">—</div>
+      <button class="btn-sair" onclick="sair()">Sair</button>
+    </div>
+  </div>
+
+  <!-- ABAS -->
+  <div class="tabs">
+    <div class="tab active" onclick="trocarAba('ministros',this)">👥 Ministros</div>
+    <div class="tab" onclick="trocarAba('configuracoes',this)">⚙️ Configurações</div>
+  </div>
+
+  <div class="painel-body">
+    <div class="msg msg-ok"  id="msg-ok"></div>
+    <div class="msg msg-err" id="msg-err"></div>
+
+    <!-- ABA: MINISTROS -->
+    <div class="tab-content active" id="tab-ministros">
+      <div class="barra-acoes">
+        <h2>Ministros Credenciados</h2>
+        <div class="barra-dir">
+          <input class="busca" type="text" id="busca" placeholder="Buscar por nome…" oninput="filtrarTabela()">
+          <button class="btn-novo" onclick="abrirNovo()">+ Novo Ministro</button>
+        </div>
+      </div>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Foto</th><th>Nome</th><th>Cargo</th><th>Nº Credencial</th><th>Validade</th><th>Situação</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-body">
+            <tr><td colspan="7" class="vazio">Carregando…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA: CONFIGURAÇÕES -->
+    <div class="tab-content" id="tab-configuracoes">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+        <h2 style="font-family:'Montserrat',sans-serif;font-size:20px;font-weight:800;color:var(--azul)">Configurações do Ministério</h2>
+        <button class="btn-salvar-config" id="btn-salvar-config" onclick="salvarConfigs()">💾 Salvar Tudo</button>
+      </div>
+      <div class="config-grid">
+
+        <div class="config-section config-full">
+          <h3>🏛 Identidade do Ministério</h3>
+          <div class="grid2">
+            <div class="field field-full">
+              <label>Nome do Ministério</label>
+              <input type="text" id="cfg-nome" placeholder="Ministério Graça e Apostolado">
+            </div>
+            <div class="field field-full">
+              <label>Slogan / Lema</label>
+              <input type="text" id="cfg-slogan" placeholder="Ide por todo o mundo…">
+            </div>
+            <div class="field">
+              <label>Versículo de referência</label>
+              <input type="text" id="cfg-versiculo" placeholder="Marcos 16:15">
+            </div>
+            <div class="field">
+              <label>Autoridade Emissora</label>
+              <input type="text" id="cfg-autoridade" placeholder="Presidência Geral">
+            </div>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <h3>📞 Contato</h3>
+          <div class="field">
+            <label>Telefone / WhatsApp</label>
+            <input type="text" id="cfg-telefone" placeholder="(11) 90000-0000">
+          </div>
+          <div class="field">
+            <label>E-mail</label>
+            <input type="text" id="cfg-email" placeholder="contato@ministerio.com.br">
+          </div>
+          <div class="field">
+            <label>Site</label>
+            <input type="text" id="cfg-site" placeholder="www.ministerio.com.br">
+          </div>
+          <div class="field">
+            <label>Sede / Endereço</label>
+            <input type="text" id="cfg-sede" placeholder="São Paulo – SP – Brasil">
+          </div>
+        </div>
+
+        <div class="config-section">
+          <h3>🔗 Redes Sociais</h3>
+          <div class="field">
+            <label>Facebook (URL completa)</label>
+            <input type="text" id="cfg-facebook" placeholder="https://facebook.com/...">
+          </div>
+          <div class="field">
+            <label>Instagram (URL completa)</label>
+            <input type="text" id="cfg-instagram" placeholder="https://instagram.com/...">
+          </div>
+          <div class="field">
+            <label>YouTube (URL completa)</label>
+            <input type="text" id="cfg-youtube" placeholder="https://youtube.com/...">
+          </div>
+        </div>
+
+        <div class="config-section config-full">
+          <h3>🗂 Links do Menu (rodapé)</h3>
+          <div class="grid2">
+            <div class="field">
+              <label>Página Inicial</label>
+              <input type="text" id="cfg-l1" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label>Sobre o Ministério</label>
+              <input type="text" id="cfg-l2" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label>Doutrina</label>
+              <input type="text" id="cfg-l3" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label>Eventos</label>
+              <input type="text" id="cfg-l4" placeholder="https://...">
+            </div>
+            <div class="field field-full">
+              <label>Fale Conosco</label>
+              <input type="text" id="cfg-l5" placeholder="https://...">
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL MINISTRO -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-titulo">Novo Ministro</h3>
+      <button class="btn-fechar" onclick="fecharModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="m-id">
+      <div class="field field-full" style="margin-bottom:20px">
+        <label>Foto do Ministro</label>
+        <div class="foto-upload-area" onclick="document.getElementById('m-foto-file').click()">
+          <input type="file" id="m-foto-file" accept="image/*" onchange="previewFoto(this)" style="display:none">
+          <img id="m-foto-preview" class="foto-preview" src="https://via.placeholder.com/80x92/e0e0e0/999?text=Foto" alt="Prévia">
+          <div class="foto-upload-txt">Clique para selecionar uma foto<br><small>JPG, PNG – máx. 5 MB</small></div>
+        </div>
+        <input type="hidden" id="m-foto-path">
+      </div>
+      <div class="grid2">
+        <div class="field field-full"><label>Nome completo *</label><input type="text" id="m-nome" placeholder="PR. JOÃO DA SILVA"></div>
+        <div class="field"><label>Cargo Ministerial *</label><input type="text" id="m-cargo" placeholder="Pastor Presidente"></div>
+        <div class="field"><label>Igreja / Sede *</label><input type="text" id="m-igreja" placeholder="Igreja Central"></div>
+        <div class="field"><label>Data de Consagração</label><input type="text" id="m-ordenacao" placeholder="15 de Março de 2015"></div>
+        <div class="field"><label>Número da Credencial *</label><input type="text" id="m-credencial" placeholder="MGA-2026-001"></div>
+        <div class="field"><label>Validade *</label><input type="text" id="m-validade" placeholder="31 de Dezembro de 2028"></div>
+        <div class="field field-full"><label>Autoridade Emissora</label><input type="text" id="m-autoridade" placeholder="Presidência Geral"></div>
+        <div class="field field-full">
+          <label>Situação</label>
+          <select id="m-ativo"><option value="true">✅ Ativo</option><option value="false">❌ Inativo</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-salvar" id="btn-salvar" onclick="salvarMinistro()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL  = 'https://sybqhyyrbqwvzyixjxez.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5YnFoeXlyYnF3dnp5aXhqeGV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxMzg4MzYsImV4cCI6MjA5NDcxNDgzNn0.yQUjw-0t9epdSsbRIZveAA6YORZj9Mrkms84XhJ0Wjg';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let ministros = [];
+let fotoFile  = null;
+
+/* ── AUTH ── */
+async function verificarSessao() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) mostrarAdmin(session.user.email);
+}
+
+async function fazerLogin() {
+  const email = document.getElementById('inp-email').value;
+  const senha = document.getElementById('inp-senha').value;
+  const erro  = document.getElementById('login-erro');
+  erro.style.display = 'none';
+  const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (error) { erro.style.display = 'block'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  mostrarAdmin(session.user.email);
+}
+
+function mostrarAdmin(email) {
+  document.getElementById('tela-login').style.display = 'none';
+  document.getElementById('tela-admin').style.display = 'block';
+  document.getElementById('user-email-badge').textContent = email;
+  carregarMinistros();
+  carregarConfigsAdmin();
+}
+
+async function sair() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+/* ── ABAS ── */
+function trocarAba(nome, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + nome).classList.add('active');
+}
+
+/* ── MINISTROS ── */
+async function carregarMinistros() {
+  const { data } = await sb.from('ministros').select('*').order('nome');
+  ministros = data || [];
+  renderTabela(ministros);
+}
+
+function renderTabela(lista) {
+  const tbody = document.getElementById('tabela-body');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7" class="vazio">Nenhum ministro cadastrado.</td></tr>'; return; }
+  tbody.innerHTML = lista.map(m => {
+    let fotoUrl = 'https://via.placeholder.com/40x46/e0e0e0/999?text=...';
+    if (m.foto_path) {
+      const { data: { publicUrl } } = sb.storage.from('fotos-ministros').getPublicUrl(m.foto_path);
+      fotoUrl = publicUrl;
+    }
+    return `<tr>
+      <td><img class="foto-mini" src="${fotoUrl}" alt="${m.nome}" onerror="this.src='https://via.placeholder.com/40x46/e0e0e0/999?text=...'"></td>
+      <td><strong>${m.nome}</strong></td>
+      <td>${m.cargo||'—'}</td>
+      <td><code style="font-size:12px;background:#f0f2f8;padding:2px 8px;border-radius:4px">${m.numero_credencial||'—'}</code></td>
+      <td>${m.validade||'—'}</td>
+      <td><span class="${m.ativo?'badge-ativo':'badge-inativo'}">${m.ativo?'Ativo':'Inativo'}</span></td>
+      <td>
+        <button class="btn-acao btn-editar"  onclick="abrirEditar(${m.id})">✏️ Editar</button>
+        <button class="btn-acao btn-excluir" onclick="confirmarExcluir(${m.id},'${m.nome.replace(/'/g,"\\'")}')">🗑 Excluir</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filtrarTabela() {
+  const q = document.getElementById('busca').value.toLowerCase();
+  renderTabela(ministros.filter(m => m.nome.toLowerCase().includes(q)));
+}
+
+/* ── MODAL MINISTRO ── */
+function abrirNovo() { limparModal(); document.getElementById('modal-titulo').textContent = 'Novo Ministro'; document.getElementById('modal').classList.add('open'); }
+
+function abrirEditar(id) {
+  const m = ministros.find(x => x.id === id);
+  if (!m) return;
+  limparModal();
+  document.getElementById('modal-titulo').textContent = 'Editar Ministro';
+  document.getElementById('m-id').value        = m.id;
+  document.getElementById('m-nome').value      = m.nome||'';
+  document.getElementById('m-cargo').value     = m.cargo||'';
+  document.getElementById('m-igreja').value    = m.igreja||'';
+  document.getElementById('m-ordenacao').value = m.data_ordenacao||'';
+  document.getElementById('m-credencial').value= m.numero_credencial||'';
+  document.getElementById('m-validade').value  = m.validade||'';
+  document.getElementById('m-autoridade').value= m.autoridade||'';
+  document.getElementById('m-ativo').value     = String(m.ativo!==false);
+  document.getElementById('m-foto-path').value = m.foto_path||'';
+  if (m.foto_path) {
+    const { data: { publicUrl } } = sb.storage.from('fotos-ministros').getPublicUrl(m.foto_path);
+    document.getElementById('m-foto-preview').src = publicUrl;
+  }
+  document.getElementById('modal').classList.add('open');
+}
+
+function fecharModal() { document.getElementById('modal').classList.remove('open'); fotoFile = null; }
+
+function limparModal() {
+  ['m-id','m-nome','m-cargo','m-igreja','m-ordenacao','m-credencial','m-validade','m-autoridade','m-foto-path'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('m-ativo').value = 'true';
+  document.getElementById('m-foto-preview').src = 'https://via.placeholder.com/80x92/e0e0e0/999?text=Foto';
+  fotoFile = null;
+}
+
+function previewFoto(input) {
+  if (!input.files[0]) return;
+  fotoFile = input.files[0];
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('m-foto-preview').src = e.target.result; };
+  reader.readAsDataURL(fotoFile);
+}
+
+async function salvarMinistro() {
+  const btn = document.getElementById('btn-salvar');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  const id         = document.getElementById('m-id').value;
+  const nome       = document.getElementById('m-nome').value.trim();
+  const cargo      = document.getElementById('m-cargo').value.trim();
+  const igreja     = document.getElementById('m-igreja').value.trim();
+  const ordenacao  = document.getElementById('m-ordenacao').value.trim();
+  const credencial = document.getElementById('m-credencial').value.trim();
+  const validade   = document.getElementById('m-validade').value.trim();
+  const autoridade = document.getElementById('m-autoridade').value.trim();
+  const ativo      = document.getElementById('m-ativo').value === 'true';
+  if (!nome||!cargo||!credencial||!validade) {
+    mostrarMsg('err','Preencha os campos obrigatórios: Nome, Cargo, Nº Credencial e Validade.');
+    btn.disabled=false; btn.textContent='Salvar'; return;
+  }
+  let foto_path = document.getElementById('m-foto-path').value||null;
+  if (fotoFile) {
+    const ext = fotoFile.name.split('.').pop();
+    const filename = `${credencial.replace(/\s/g,'_')}_${Date.now()}.${ext}`;
+    const { error: upErr } = await sb.storage.from('fotos-ministros').upload(filename, fotoFile, { upsert:true });
+    if (upErr) { mostrarMsg('err','Erro no upload: '+upErr.message); btn.disabled=false; btn.textContent='Salvar'; return; }
+    foto_path = filename;
+  }
+  const payload = { nome, cargo, igreja, data_ordenacao:ordenacao, numero_credencial:credencial, validade, autoridade, ativo, foto_path };
+  const { error } = id
+    ? await sb.from('ministros').update(payload).eq('id',id)
+    : await sb.from('ministros').insert([payload]);
+  btn.disabled=false; btn.textContent='Salvar';
+  if (error) { mostrarMsg('err','Erro ao salvar: '+error.message); return; }
+  mostrarMsg('ok', id ? 'Ministro atualizado!' : 'Ministro cadastrado!');
+  fecharModal(); carregarMinistros();
+}
+
+async function confirmarExcluir(id, nome) {
+  if (!confirm(`Excluir a credencial de "${nome}"?\n\nEssa ação não pode ser desfeita.`)) return;
+  const { error } = await sb.from('ministros').delete().eq('id',id);
+  if (error) { mostrarMsg('err','Erro ao excluir: '+error.message); return; }
+  mostrarMsg('ok','Credencial excluída.'); carregarMinistros();
+}
+
+/* ── CONFIGURAÇÕES ── */
+async function carregarConfigsAdmin() {
+  const { data } = await sb.from('configuracoes').select('chave,valor');
+  if (!data) return;
+  const c = Object.fromEntries(data.map(r => [r.chave, r.valor]));
+  const set = (id, v) => { const el = document.getElementById(id); if(el && v) el.value = v; };
+  set('cfg-nome',       c.ministerio_nome);
+  set('cfg-slogan',     c.ministerio_slogan);
+  set('cfg-versiculo',  c.ministerio_versiculo);
+  set('cfg-autoridade', c.autoridade_emissora);
+  set('cfg-telefone',   c.ministerio_telefone);
+  set('cfg-email',      c.ministerio_email);
+  set('cfg-site',       c.ministerio_site);
+  set('cfg-sede',       c.ministerio_sede);
+  set('cfg-facebook',   c.link_facebook);
+  set('cfg-instagram',  c.link_instagram);
+  set('cfg-youtube',    c.link_youtube);
+  set('cfg-l1',         c.link_pagina_inicial);
+  set('cfg-l2',         c.link_sobre);
+  set('cfg-l3',         c.link_doutrina);
+  set('cfg-l4',         c.link_eventos);
+  set('cfg-l5',         c.link_contato);
+}
+
+async function salvarConfigs() {
+  const btn = document.getElementById('btn-salvar-config');
+  btn.disabled=true; btn.textContent='Salvando…';
+  const pares = [
+    ['ministerio_nome',    document.getElementById('cfg-nome').value],
+    ['ministerio_slogan',  document.getElementById('cfg-slogan').value],
+    ['ministerio_versiculo',document.getElementById('cfg-versiculo').value],
+    ['autoridade_emissora',document.getElementById('cfg-autoridade').value],
+    ['ministerio_telefone',document.getElementById('cfg-telefone').value],
+    ['ministerio_email',   document.getElementById('cfg-email').value],
+    ['ministerio_site',    document.getElementById('cfg-site').value],
+    ['ministerio_sede',    document.getElementById('cfg-sede').value],
+    ['link_facebook',      document.getElementById('cfg-facebook').value],
+    ['link_instagram',     document.getElementById('cfg-instagram').value],
+    ['link_youtube',       document.getElementById('cfg-youtube').value],
+    ['link_pagina_inicial',document.getElementById('cfg-l1').value],
+    ['link_sobre',         document.getElementById('cfg-l2').value],
+    ['link_doutrina',      document.getElementById('cfg-l3').value],
+    ['link_eventos',       document.getElementById('cfg-l4').value],
+    ['link_contato',       document.getElementById('cfg-l5').value],
+  ];
+  const rows = pares.map(([chave, valor]) => ({ chave, valor }));
+  const { error } = await sb.from('configuracoes').upsert(rows, { onConflict:'chave' });
+  btn.disabled=false; btn.textContent='💾 Salvar Tudo';
+  if (error) { mostrarMsg('err','Erro ao salvar configurações: '+error.message); return; }
+  mostrarMsg('ok','Configurações salvas com sucesso! A página pública será atualizada automaticamente.');
+}
+
+/* ── MENSAGENS ── */
+function mostrarMsg(tipo, texto) {
+  ['ok','err'].forEach(t => document.getElementById('msg-'+t).style.display='none');
+  const el = document.getElementById('msg-'+tipo);
+  el.textContent = tipo==='ok' ? '✓ '+texto : '✗ '+texto;
+  el.style.display='block';
+  window.scrollTo({top:0, behavior:'smooth'});
+  setTimeout(()=>{ el.style.display='none'; }, 5000);
+}
+
+document.getElementById('modal').addEventListener('click', function(e) { if(e.target===this) fecharModal(); });
+document.addEventListener('keydown', e => { if(e.key==='Enter' && document.getElementById('tela-login').style.display!=='none') fazerLogin(); });
+
+verificarSessao();
+</script>
+</body>
+</html>
